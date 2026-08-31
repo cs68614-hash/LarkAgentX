@@ -15,6 +15,8 @@ DEFAULTS = {
     "storage_url": f"sqlite:///{DB_DEFAULT_PATH}",
     "context_scope": "anchor",
     "agent_backend": "claude",
+    "webhook_url": "",
+    "webhook_key": "",
     "system_prompt": "",
     "mark_read": True,
     "triggers": {

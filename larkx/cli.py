@@ -166,6 +166,9 @@ def cmd_send(args):
 def cmd_config(args):
     from .config import load_config
     cfg = load_config()
+    if cfg.get('webhook_key'):
+        cfg = dict(cfg)
+        cfg['webhook_key'] = '***'
     _print_json(cfg)
     return 0
 

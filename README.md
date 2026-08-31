@@ -83,7 +83,7 @@ project/
 │   ├── media.py            # 图片/文件等资源下载
 │   ├── proto/              # pb2 定义、25 种消息解码、请求构造、通用网关、id 生成
 │   ├── storage/            # 消息存储(SQLAlchemy: SQLite 默认,MySQL 可切)
-│   └── agent/              # 本地 coding agent 接入(Claude Code;触发规则;命令控制)
+│   └── agent/              # agent 接入(Claude Code / HTTP webhook;触发规则;命令控制)
 ├── main.py                 # 产品入口: python main.py = lark listen --agent
 ├── dev/proto_pipeline/     # 维护者工具: 协议更新后重新提取 proto/cmd 的管线
 ├── static/resource/        # 图片资源
@@ -115,7 +115,7 @@ client.api("chats.PullChatsByIdsRequest", {"chatIds": ["<chat_id>"]})
 ## 🔧 环境要求
 
 - Python >= 3.9
-- (可选) 本机安装 Claude Code CLI,用于数字人自动回复
+- (可选) 本机安装 Claude Code CLI,或一个接收消息的 HTTP webhook,用于数字人自动回复
 
 ## 📦 安装方法
 
@@ -134,13 +134,31 @@ pip install -e .
 LARKX_HOME=~/.larkx                                    # 数据目录
 LARKX_STORAGE_URL=                                     # 留空=SQLite(LARKX_HOME/messages.db);MySQL 填 mysql+pymysql://<user>:<password>@<host>:3306/<db>
 LARKX_CONTEXT_SCOPE=anchor                             # agent 上下文边界: anchor(会话+话题) | chat(会话) | global(全部共享)
-LARKX_AGENT_BACKEND=claude                             # claude | none
+LARKX_AGENT_BACKEND=claude                             # claude | webhook | none
+LARKX_WEBHOOK_URL=                                     # webhook 后端的 POST 地址(仅 webhook 需要)
+LARKX_WEBHOOK_KEY=                                     # webhook 鉴权密钥(仅 webhook 需要,不要提交)
 LARKX_SYSTEM_PROMPT=                                   # 数字人系统提示词,留空用内置默认
 LARKX_MARK_READ=true                                   # 收到消息自动标已读(清理未读角标),false 关闭
 LARKX_TRIGGER_PREFIX=                                  # 只处理以此前缀开头的消息,如 /run;留空=全部处理
 ```
 
-`lark config` 可查看当前生效配置。登录凭证不放 .env,用 `lark auth qr` / `lark auth import` 管理。
+| `LARKX_AGENT_BACKEND` | 行为 |
+|---|---|
+| `claude`(默认) | 把 XML 消息交给本机 Claude Code CLI;agent 自己决定是否 `lark send` |
+| `webhook` | 把该条消息 POST 到 `LARKX_WEBHOOK_URL`(通知外部摘要/自动化,不在飞书里直接回复) |
+| `none` | 触发后空操作,只入库 |
+
+指向外部 webhook 的例子:
+
+```bash
+# .env(不要把真实 URL/密钥提交进 git)
+LARKX_AGENT_BACKEND=webhook
+LARKX_WEBHOOK_URL=https://example.com/hooks/lark
+LARKX_WEBHOOK_KEY=replace-me
+python main.py
+```
+
+每条被 dispatcher 处理的消息会 POST 一个 JSON(`chat_id`/`sender_id`/`content`/`xml` 等),请求头带 `Authorization: Bearer <key>` 和 `X-Automation-Key`。`lark config` 可查看当前生效配置(webhook 密钥会打码)。登录凭证不放 .env,用 `lark auth qr` / `lark auth import` 管理。
 
 ## 🚀 使用指南
 
@@ -173,7 +191,7 @@ python main.py                                   # 等价于 lark listen --agent
 </message>
 ```
 
-- **回复**: agent 是完整的 coding agent,它的 stdout 不重要——**它想回复就自己执行 `lark send <chat_id> "<内容>"`**(prompt 里已把当前会话/话题的参数填好,话题消息带 `--root <anchor>`);不想回就直接结束,不是所有话都需要它接
+- **回复**: `claude` 后端下 agent 是完整的 coding agent,它的 stdout 不重要——**它想回复就自己执行 `lark send <chat_id> "<内容>"`**(prompt 里已把当前会话/话题的参数填好,话题消息带 `--root <anchor>`);不想回就直接结束,不是所有话都需要它接。`webhook` 后端只把同一条 XML/字段 POST 给外部服务,不在飞书里直接回复
 - **回环闭合**: agent 通过 `lark send` 发出的消息经 WS 回显回来,自动入库并标记 `direction=out`(日志里青色区分);自己账号的消息永远不会再进 agent 队列,不会自回环
 
 ### 控制命令(写死,优先级低于触发规则)
@@ -211,6 +229,7 @@ python main.py                                   # 等价于 lark listen --agent
 ```bash
 pip install pytest
 python -m pytest tests/    # 33 个离线测试,全自包含(合成帧,不依赖抓包)
+python -m pytest dev/test_webhook_backend.py   # webhook 后端(mock HTTP)
 ```
 
 ## 🤝 贡献指南
