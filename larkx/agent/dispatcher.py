@@ -157,6 +157,12 @@ class AgentDispatcher:
         else:
             instructions = INSTRUCTIONS + '\n' + rules
         prompt = body + '\n\n' + instructions
-        out = await self.backend.run(session_key, prompt, chat_id=chat_id, anchor=(msg.get('anchor') or ''))
+        out = await self.backend.run(
+            session_key, prompt,
+            chat_id=chat_id,
+            anchor=(msg.get('anchor') or ''),
+            msg=msg,
+            xml=body,
+        )
         if out:
             logger.debug(f'[{session_key}] agent 输出: {out[:200]}')

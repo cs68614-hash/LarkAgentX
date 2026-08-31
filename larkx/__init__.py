@@ -1,4 +1,4 @@
-from .agent import AgentDispatcher, ClaudeCodeBackend, NullBackend, get_backend
+from .agent import AgentDispatcher, ClaudeCodeBackend, NullBackend, WebhookBackend, get_backend
 from .auth import AuthExpired, LarkAuth, QrLogin
 from .client import LarkClient
 from .storage import Storage
@@ -14,6 +14,7 @@ __all__ = [
     "NullBackend",
     "QrLogin",
     "Storage",
+    "WebhookBackend",
     "get_backend",
     "__version__",
 ]
